@@ -1,0 +1,28 @@
+# .github/workflows/unzip.yml
+name: 自动解压ZIP文件
+
+# 1. 触发条件：当有代码推送到 main 分支，且推送的文件是 .zip 文件时触发[reference:2]
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '**.zip'
+
+# 2. 允许你从GitHub网页端手动触发这个工作流[reference:3]
+  workflow_dispatch:
+
+# 3. 定义工作要做的事情
+jobs:
+  unzip-job:
+    runs-on: ubuntu-latest  # 使用Ubuntu环境[reference:4]
+    steps:
+      # 4. 第一步：将仓库代码签出(Checkout)到运行环境中[reference:5]
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      # 5. 第二步：使用 action-zip 进行解压
+      - name: 解压所有ZIP文件
+        uses: montudor/action-zip@v1
+        with:
+          args: unzip -qq '*.zip' -d ./unzipped_files
