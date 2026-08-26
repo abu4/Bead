@@ -5,6 +5,7 @@ def run_research(question: str):
     return {
         "question": question,
         "plan": ["frame", "compare", "evaluate"],
-        "result": f"Research completed for: {question}",
-        "confidence": 0.75,
+        "result": f"Research workflow scaffold prepared for: {question}",
+        "confidence": 0.0,
+        "status": "scaffold",
     }

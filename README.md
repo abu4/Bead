@@ -5,7 +5,7 @@ A bilingual educational platform for ternary computing, circuit experimentation,
 ## What is real in this release
 
 - FastAPI application with registration/login demo authentication.
-- Research results persisted per user in SQLite.
+- Research workflow scaffold with per-user persistence in SQLite.
 - Ternary Circuit Lab with component placement, wires, digital-state simulation, challenges, and soldering state.
 - Binary reference board vs. ternary reconstruction game flow.
 - Tri-Scratch block editor, compiler, Trit VM, and Circuit → Scratch bridge.

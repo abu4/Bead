@@ -1,6 +1,7 @@
 from pathlib import Path
 from fastapi import Cookie, FastAPI, HTTPException, Header, Response
 from fastapi.responses import HTMLResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -20,6 +21,17 @@ WEB_DIR = ROOT / "web"
 PUBLIC_DIR = ROOT / "public"
 TEMPLATES = Environment(loader=FileSystemLoader(str(WEB_DIR / "templates")), autoescape=select_autoescape(["html"]))
 app = FastAPI(title="Zturn Ternary Lab", version="0.1.5-beta")
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'"
+        return response
+
+app.add_middleware(SecurityHeadersMiddleware)
 app.mount("/web/static", StaticFiles(directory=WEB_DIR / "static"), name="web-static")
 if (PUBLIC_DIR / "assets").exists():
     app.mount("/assets", StaticFiles(directory=PUBLIC_DIR / "assets"), name="assets")
@@ -78,50 +90,50 @@ def login(data: AuthIn, response: Response):
     response.set_cookie("zturn_session", token, httponly=True, samesite="lax", max_age=3600)
     return {"access_token":token,"token_type":"bearer"}
 @app.post("/logout")
-def logout(response: Response, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
+def logout(response: Response, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None, alias="zturn_session")):
     if authorization and authorization.lower().startswith("bearer "):
         do_logout(authorization.split(" ", 1)[1].strip())
     do_logout(session)
     response.delete_cookie("zturn_session")
     return {"status": "logged out"}
 @app.post("/workspace")
-def workspace(data: WorkspaceIn, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
+def workspace(data: WorkspaceIn, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None, alias="zturn_session")):
     user_id = require_user(authorization, session)
     with connect() as c:
         cur = c.execute("INSERT INTO workspaces(user_id,name) VALUES(?,?)", (user_id, data.name))
         return {"id":cur.lastrowid,"name":data.name}
 @app.get("/api/v1/workspaces")
-def workspace_list(authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
+def workspace_list(authorization: str | None = Header(default=None), session: str | None = Cookie(default=None, alias="zturn_session")):
     user_id = require_user(authorization, session)
     with connect() as c:
         rows = c.execute("SELECT id,user_id,name,created_at FROM workspaces WHERE user_id=? ORDER BY id DESC", (user_id,)).fetchall()
     return [dict(r) for r in rows]
 @app.post("/research")
-def research(data: ResearchIn, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
+def research(data: ResearchIn, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None, alias="zturn_session")):
     user_id = require_user(authorization, session)
     try: result = run_research(data.question)
     except ValueError as e: raise HTTPException(400, str(e))
     add_knowledge(user_id, data.question, result["result"])
     return result
 @app.get("/knowledge")
-def knowledge(authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)): return all_nodes(require_user(authorization, session))
+def knowledge(authorization: str | None = Header(default=None), session: str | None = Cookie(default=None, alias="zturn_session")): return all_nodes(require_user(authorization, session))
 @app.post("/circuit/simulate")
 def circuit_simulate(circuit: Circuit): return simulate(circuit)
 @app.post("/circuit/experiments")
-def circuit_experiment(data: ExperimentIn, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
+def circuit_experiment(data: ExperimentIn, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None, alias="zturn_session")):
     user_id = require_user(authorization, session)
     result = simulate(data.circuit)
     return {"id":save_experiment(user_id,data.name,data.circuit,result,False),"result":result}
 @app.get("/circuit/experiments")
-def circuit_experiments(authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)): return list_experiments(require_user(authorization, session))
+def circuit_experiments(authorization: str | None = Header(default=None), session: str | None = Cookie(default=None, alias="zturn_session")): return list_experiments(require_user(authorization, session))
 @app.get("/circuit/experiments/{experiment_id}")
-def circuit_experiment_detail(experiment_id: int, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
+def circuit_experiment_detail(experiment_id: int, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None, alias="zturn_session")):
     experiment = get_experiment(require_user(authorization, session), experiment_id)
     if experiment is None:
         raise HTTPException(404, "experiment not found")
     return experiment
 @app.post("/circuit/solder")
-def circuit_solder(circuit: Circuit, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
+def circuit_solder(circuit: Circuit, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None, alias="zturn_session")):
     user_id = require_user(authorization, session)
     result = simulate(circuit)
     blocks = solder_to_blocks(circuit)
