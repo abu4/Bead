@@ -1,7 +1,7 @@
 from collections import defaultdict, deque
 from collections.abc import Mapping
 
-from zturn.ternary import Trit, ternary_and, ternary_nand, ternary_nor, ternary_not, ternary_or
+from zturn.ternary import Trit, ternary_add, ternary_and, ternary_nand, ternary_nor, ternary_not, ternary_or, ternary_mux
 
 from .model import CircuitIR, Direction, Instance
 
@@ -16,8 +16,10 @@ CELL_INPUTS: dict[str, tuple[str, ...]] = {
     "TOR": ("a", "b"),
     "TNAND": ("a", "b"),
     "TNOR": ("a", "b"),
+    "TADD": ("a", "b"),
+    "TMUX": ("negative", "zero", "positive", "select"),
 }
-CELL_OUTPUT = "out"
+CELL_OUTPUTS: dict[str, tuple[str, ...]] = {"TADD": ("sum", "carry"), "TMUX": ("out",), "TINV": ("out",), "TAND": ("out",), "TOR": ("out",), "TNAND": ("out",), "TNOR": ("out",)}
 
 
 def _cell_output(cell: str, inputs: list[Trit]) -> Trit:
@@ -48,11 +50,20 @@ def _validate_inputs(circuit: CircuitIR, inputs: Mapping[str, Trit | int]) -> di
     return {name: Trit.from_int(value) for name, value in inputs.items()}
 
 
+def _cell_outputs(cell: str, inputs: list[Trit]) -> dict[str, Trit]:
+    if cell == "TADD":
+        result = ternary_add(inputs[0], inputs[1])
+        return {"sum": result.sum, "carry": result.carry}
+    if cell == "TMUX":
+        return {"out": ternary_mux(*inputs)}
+    return {"out": _cell_output(cell, inputs)}
+
+
 def _ordered_instances(instances: tuple[Instance, ...]) -> list[Instance]:
     producers: dict[str, Instance] = {}
     for instance in instances:
         for pin, net in instance.connections.items():
-            if pin == CELL_OUTPUT:
+            if pin in CELL_OUTPUTS.get(instance.cell, ("out",)):
                 if net in producers:
                     raise SimulationError(f"multiple drivers for net: {net}")
                 producers[net] = instance
@@ -90,10 +101,12 @@ def simulate(circuit: CircuitIR, inputs: Mapping[str, Trit | int]) -> dict[str, 
         if instance.cell not in CELL_INPUTS:
             raise SimulationError(f"unsupported cell: {instance.cell}")
         values = [signals[instance.connections[pin]] for pin in CELL_INPUTS[instance.cell]]
-        output_net = instance.connections.get(CELL_OUTPUT)
-        if output_net is None:
-            raise SimulationError(f"instance {instance.name} is missing pin: {CELL_OUTPUT}")
-        signals[output_net] = _cell_output(instance.cell, values)
+        outputs = _cell_outputs(instance.cell, values)
+        for pin, value in outputs.items():
+            output_net = instance.connections.get(pin)
+            if output_net is None:
+                raise SimulationError(f"instance {instance.name} is missing pin: {pin}")
+            signals[output_net] = value
     outputs = {}
     for port in module.ports:
         if port.direction == Direction.OUTPUT:

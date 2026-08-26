@@ -45,3 +45,21 @@ def test_ir_simulator_reports_bad_input_and_cycle():
     ))
     with pytest.raises(SimulationError, match="cycle"):
         simulate(cyclic, {})
+
+
+def test_ir_simulator_supports_add_with_sum_and_carry():
+    circuit = CircuitIR.v1(Module(
+        name="adder",
+        ports=(Port("a", Direction.INPUT), Port("b", Direction.INPUT), Port("sum", Direction.OUTPUT), Port("carry", Direction.OUTPUT)),
+        instances=(Instance("add", "TADD", {"a": "a", "b": "b", "sum": "sum", "carry": "carry"}),),
+    ))
+    assert simulate(circuit, {"a": 1, "b": 1}) == {"sum": -1, "carry": 1}
+
+
+def test_ir_simulator_supports_three_way_mux():
+    circuit = CircuitIR.v1(Module(
+        name="mux",
+        ports=(Port("negative", Direction.INPUT), Port("zero", Direction.INPUT), Port("positive", Direction.INPUT), Port("select", Direction.INPUT), Port("out", Direction.OUTPUT)),
+        instances=(Instance("mux0", "TMUX", {"negative": "negative", "zero": "zero", "positive": "positive", "select": "select", "out": "out"}),),
+    ))
+    assert simulate(circuit, {"negative": -1, "zero": 0, "positive": 1, "select": -1}) == {"out": -1}
