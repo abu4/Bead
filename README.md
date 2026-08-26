@@ -1,88 +1,57 @@
-# Zturn Ternary Lab
+# Zturn v0.1.3-beta
 
-**Learn. Simulate. Build.**
+**Autonomous Research Platform + Ternary Circuit Lab / 自主研究平台 + 三进制电路实验室**
 
-Zturn Ternary Lab is a browser-first reference implementation for balanced ternary computing, Bead state machines, and the early Zturn Abacus model.
+## 中文
 
-The project deliberately keeps the core simulator independent from the UI so the same semantics can later target:
+本版本新增三进制历史时间线、中英双语界面、Ternary Circuit Lab 基础元件与 T-COMS 实验入口。
 
-- browser simulation
-- C/Python reference implementations
-- STM32 firmware
-- FPGA RTL
-- Verilog/Yosys flows
-- future ASIC implementations
+历史入口：`/history`
+实验室：`/circuit`
+注册：`/register`
+登录：`/login`
 
-## Current MVP
+## English
 
-This repository contains:
+This release adds a bilingual ternary-computing history timeline, bilingual UI labels, a basic Ternary Circuit Lab, and T-COMS experiment entry points.
 
-- Balanced ternary values `{-1, 0, +1}`
-- Truth-table style ternary arithmetic
-- A single Bead state machine
-- Checkpoint / restore
-- Logical Bead movement
-- A 16-Bead Abacus playground
-- A minimal Bead ISA reference
-- Browser-only execution with no backend required
+History: `/history`
+Lab: `/circuit`
+Register: `/register`
+Login: `/login`
 
-## Stack
-
-- React + TypeScript
-- Vite
-- Pure TypeScript simulation core
-- SVG-based visualization
-- Vitest tests
-
-## Development
+## Run
 
 ```bash
-npm install
-npm run dev
+pip install -r requirements.txt
+uvicorn zturn.api.server:app --reload
 ```
 
-Open the local URL printed by Vite.
-
-## Validation
+## Test
 
 ```bash
-npm run check
-npm test
-npm run build
+pytest -q
 ```
 
-## Architecture
+## Tri-Scratch / 三进制 Scratch 编程小游戏
 
-```text
-Human semantics / teaching
-        ↓
-      L4 IR
-        ↓
-     Bead ISA
-        ↓
-  Ternary State Engine
-        ↓
- Simulator / FPGA / ASIC
-```
+Visit `/scratch` to build a program from ternary blocks such as `TRIT -1/0/+1`, `ADD`, `SUB`, `MUL`, `NOT`, `MAX`, `MIN`, and `PRINT`.
 
-The educational "口诀" layer is intentionally not the machine specification. It is a human-readable semantic layer over the Bead ISA.
+The blocks compile to a tiny ternary instruction set and execute in a local educational VM. The demo also feeds the result into a tiny ternary BitNet-style toy calculation. This is an educational VM, not Microsoft's BitNet/bitnet.cpp.
 
-## Cloudflare Pages
 
-Build command:
 
-```text
-npm run build
-```
+## Clean release
 
-Output directory:
+This archive contains source code only; generated databases, Python bytecode, and pytest caches are excluded.
 
-```text
-dist
-```
+## Included
 
-This app is fully static for the first version, so the simulator runs in the browser.
-
-## License
-
-MIT. Third-party projects and research mentioned by the site may have their own licenses.
+- Registration / Login
+- Research workspace
+- Research API
+- Ternary Circuit Lab
+- Ternary computing history
+- Bilingual Chinese / English UI
+- Tri-Scratch editor, compiler, Trit VM, and educational BitNet-style demo
+- Docker and CI configuration

@@ -1,13 +1,9 @@
 services:
-  zturn:
+  api:
     build: .
     ports:
       - "8000:8000"
-    environment:
-      ZTURN_DB_PATH: /data/zturn.db
-      ZTURN_LOG_LEVEL: INFO
     volumes:
-      - zturn-data:/data
-
+      - zturn_data:/app
 volumes:
-  zturn-data:
+  zturn_data:

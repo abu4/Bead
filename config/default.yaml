@@ -1,8 +1,0 @@
-runtime:
-  max_iterations: 3
-agents:
-  planner: planner-001
-  researcher: researcher-001
-  evaluator: evaluator-001
-storage:
-  db_path: ./data/zturn.db
