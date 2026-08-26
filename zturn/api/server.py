@@ -57,7 +57,7 @@ CHALLENGES = {
 }
 
 
-def page(name: str, **ctx): return TEMPLATES.get_template(name).render(**ctx)
+def page(name: str, **ctx): return HTMLResponse(TEMPLATES.get_template(name).render(**ctx))
 def bearer(authorization: str | None):
     if not authorization or not authorization.lower().startswith("bearer "): return None
     return user_from_token(authorization.split(" ",1)[1].strip())
