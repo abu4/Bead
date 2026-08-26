@@ -14,6 +14,15 @@ def test_unconnected_led_is_off():
     c=Circuit(components=[Component(id="p",type="POWER"),Component(id="l",type="LED")])
     assert simulate(c)["leds_on"] == []
 
+def test_ternary_not_propagates_negative_signal():
+    c=Circuit(
+        components=[Component(id="p",type="POWER"), Component(id="n",type="T_COMS_NOT"), Component(id="l",type="LED")],
+        wires=[Wire(source="p",target="n"), Wire(source="n",target="l")],
+    )
+    result = simulate(c)
+    assert result["signals"]["n"] == -1
+    assert result["leds_on"] == ["l"]
+
 def test_triscratch():
     p=Program(name="t",blocks=[Block(op="TRIT",value=1),Block(op="TRIT",value=1),Block(op="ADD"),Block(op="PRINT")])
     assert run_program(p)["result"]["output"] == [1]

@@ -1,5 +1,5 @@
 from pathlib import Path
-from fastapi import FastAPI, HTTPException, Header
+from fastapi import Cookie, FastAPI, HTTPException, Header, Response
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -41,8 +41,8 @@ def page(name: str, **ctx): return TEMPLATES.get_template(name).render(**ctx)
 def bearer(authorization: str | None):
     if not authorization or not authorization.lower().startswith("bearer "): return None
     return user_from_token(authorization.split(" ",1)[1].strip())
-def require_user(authorization: str | None):
-    user_id = bearer(authorization)
+def require_user(authorization: str | None, session: str | None = None):
+    user_id = bearer(authorization) or user_from_token(session)
     if not user_id: raise HTTPException(401, "login required")
     return user_id
 
@@ -61,54 +61,57 @@ def register(data: AuthIn):
 @app.get("/login")
 def login_page(): return page("login.html")
 @app.post("/login")
-def login(data: AuthIn):
+def login(data: AuthIn, response: Response):
     token = do_login(data.email, data.password)
     if not token: raise HTTPException(401, "Invalid credentials")
+    response.set_cookie("zturn_session", token, httponly=True, samesite="lax", max_age=3600)
     return {"access_token":token,"token_type":"bearer"}
 @app.post("/logout")
-def logout(authorization: str | None = Header(default=None)):
+def logout(response: Response, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
     if authorization and authorization.lower().startswith("bearer "):
         do_logout(authorization.split(" ", 1)[1].strip())
+    do_logout(session)
+    response.delete_cookie("zturn_session")
     return {"status": "logged out"}
 @app.post("/workspace")
-def workspace(data: WorkspaceIn, authorization: str | None = Header(default=None)):
-    user_id = require_user(authorization)
+def workspace(data: WorkspaceIn, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
+    user_id = require_user(authorization, session)
     with connect() as c:
         cur = c.execute("INSERT INTO workspaces(user_id,name) VALUES(?,?)", (user_id, data.name))
         return {"id":cur.lastrowid,"name":data.name}
 @app.get("/api/v1/workspaces")
-def workspace_list(authorization: str | None = Header(default=None)):
-    user_id = require_user(authorization)
+def workspace_list(authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
+    user_id = require_user(authorization, session)
     with connect() as c:
         rows = c.execute("SELECT id,user_id,name,created_at FROM workspaces WHERE user_id=? ORDER BY id DESC", (user_id,)).fetchall()
     return [dict(r) for r in rows]
 @app.post("/research")
-def research(data: ResearchIn, authorization: str | None = Header(default=None)):
-    user_id = require_user(authorization)
+def research(data: ResearchIn, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
+    user_id = require_user(authorization, session)
     try: result = run_research(data.question)
     except ValueError as e: raise HTTPException(400, str(e))
     add_knowledge(user_id, data.question, result["result"])
     return result
 @app.get("/knowledge")
-def knowledge(authorization: str | None = Header(default=None)): return all_nodes(require_user(authorization))
+def knowledge(authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)): return all_nodes(require_user(authorization, session))
 @app.post("/circuit/simulate")
 def circuit_simulate(circuit: Circuit): return simulate(circuit)
 @app.post("/circuit/experiments")
-def circuit_experiment(data: ExperimentIn, authorization: str | None = Header(default=None)):
-    user_id = require_user(authorization)
+def circuit_experiment(data: ExperimentIn, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
+    user_id = require_user(authorization, session)
     result = simulate(data.circuit)
     return {"id":save_experiment(user_id,data.name,data.circuit,result,False),"result":result}
 @app.get("/circuit/experiments")
-def circuit_experiments(authorization: str | None = Header(default=None)): return list_experiments(require_user(authorization))
+def circuit_experiments(authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)): return list_experiments(require_user(authorization, session))
 @app.get("/circuit/experiments/{experiment_id}")
-def circuit_experiment_detail(experiment_id: int, authorization: str | None = Header(default=None)):
-    experiment = get_experiment(require_user(authorization), experiment_id)
+def circuit_experiment_detail(experiment_id: int, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
+    experiment = get_experiment(require_user(authorization, session), experiment_id)
     if experiment is None:
         raise HTTPException(404, "experiment not found")
     return experiment
 @app.post("/circuit/solder")
-def circuit_solder(circuit: Circuit, authorization: str | None = Header(default=None)):
-    user_id = require_user(authorization)
+def circuit_solder(circuit: Circuit, authorization: str | None = Header(default=None), session: str | None = Cookie(default=None)):
+    user_id = require_user(authorization, session)
     result = simulate(circuit)
     blocks = solder_to_blocks(circuit)
     experiment_id = save_experiment(user_id,"Soldered Ternary Circuit",circuit,result,True)

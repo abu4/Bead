@@ -5,7 +5,7 @@ A bilingual educational platform for ternary computing, circuit experimentation,
 ## What is real in this release
 
 - FastAPI application with registration/login demo authentication.
-- Research workspace persistence in SQLite.
+- Research results persisted per user in SQLite.
 - Ternary Circuit Lab with component placement, wires, digital-state simulation, challenges, and soldering state.
 - Binary reference board vs. ternary reconstruction game flow.
 - Tri-Scratch block editor, compiler, Trit VM, and Circuit → Scratch bridge.
@@ -45,7 +45,7 @@ docker compose up --build
 - `/` Home
 - `/register` Register
 - `/login` Login
-- `/workspace` Research workspace
+- `/research` Research API (authenticated)
 - `/game` Binary-vs-ternary challenge mode
 - `/circuit` Ternary Circuit Lab
 - `/scratch` Tri-Scratch
