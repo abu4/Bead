@@ -18,5 +18,17 @@ def test_parser_rejects_unsupported_rtl():
 
 
 def test_parser_rejects_wrong_port_direction():
-    with pytest.raises(RtlSyntaxError, match="input to an output"):
+    with pytest.raises(RtlSyntaxError, match="inputs to an output"):
         parse("module bad(a, y); output trit a; input trit y; assign y = NOT(a); endmodule")
+
+
+def test_parser_supports_nand_and_nor():
+    for operation, expected in (("NAND", 0), ("NOR", -1)):
+        source = f"module gate(a, b, y); input trit a; input trit b; output trit y; assign y = {operation}(a, b); endmodule"
+        circuit = parse(source)
+        assert simulate(circuit, {"a": 0, "b": 1})["y"] == expected
+
+
+def test_parser_rejects_wrong_gate_arity():
+    with pytest.raises(RtlSyntaxError, match="requires exactly 2 inputs"):
+        parse("module bad(a, y); input trit a; output trit y; assign y = NAND(a); endmodule")
