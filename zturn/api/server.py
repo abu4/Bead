@@ -53,6 +53,7 @@ class GameVerifyIn(BaseModel):
     circuit: Circuit
 class LessonVerifyIn(BaseModel):
     circuit: dict
+    rtl_source: str | None = None
 
 CHALLENGES = {
     "led": {"POWER": 1, "RESISTOR": 1, "LED": 1, "min_wires": 2},
@@ -90,12 +91,12 @@ def lesson_verify(lesson_id: str, data: LessonVerifyIn):
         lesson = get_lesson(lesson_id)
         circuit = from_dict(data.circuit)
         validate(circuit)
-        result = verify_lesson(lesson, circuit)
+        result = verify_lesson(lesson, circuit, data.rtl_source)
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
     except (IRValidationError, SimulationError, TypeError, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
-    return {"lesson_id": result.lesson_id, "passed": result.passed, "rows": result.rows}
+    return {"lesson_id": result.lesson_id, "passed": result.passed, "equivalent": result.equivalent, "rows": result.rows, "rtl_rows": result.rtl_rows}
 @app.get("/")
 def home(): return page("index.html")
 @app.get("/register")
