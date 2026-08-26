@@ -13,6 +13,21 @@ def test_pages_and_health():
     assert client.get("/health").json()["version"] == "0.1.5-beta"
     assert client.get("/health").headers["x-content-type-options"] == "nosniff"
 
+def test_lesson_api_verifies_circuit_ir():
+    lessons = client.get("/api/v1/lessons")
+    assert lessons.status_code == 200
+    assert lessons.json()[0]["id"] == "ternary-not-01"
+    detail = client.get("/api/v1/lessons/ternary-not-01")
+    assert detail.status_code == 200
+    circuit = detail.json()["circuit"]
+    result = client.post("/api/v1/lessons/ternary-not-01/verify", json={"circuit": circuit})
+    assert result.status_code == 200
+    assert result.json()["passed"] is True
+    assert len(result.json()["rows"]) == 3
+
+def test_lesson_api_rejects_unknown_lesson():
+    assert client.get("/api/v1/lessons/missing").status_code == 404
+
 def test_auth_workspace_research(tmp_path, monkeypatch):
     db=tmp_path/"test.db"
     monkeypatch.setenv("ZTURN_DB_PATH",str(db))

@@ -15,6 +15,8 @@ from zturn.circuit.service import save_experiment, list_experiments, get_experim
 from zturn.history import HISTORY
 from zturn.scratch.model import Program
 from zturn.scratch.service import run_program, solder_to_blocks
+from zturn.ir import IRValidationError, SimulationError, from_dict, to_dict, validate
+from zturn.lessons import get_lesson, list_lessons, verify_lesson
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB_DIR = ROOT / "web"
@@ -49,6 +51,8 @@ class GameVerifyIn(BaseModel):
     challenge_id: str | None = Field(default=None, min_length=1, max_length=32)
     challenge: dict = Field(default_factory=dict)
     circuit: Circuit
+class LessonVerifyIn(BaseModel):
+    circuit: dict
 
 CHALLENGES = {
     "led": {"POWER": 1, "RESISTOR": 1, "LED": 1, "min_wires": 2},
@@ -70,6 +74,28 @@ def require_user(authorization: str | None, session: str | None = None):
 def health(): return {"status":"ok","version":"0.1.5-beta"}
 @app.get("/api/v1/system/status")
 def status(): return {"name":"Zturn","version":"0.1.5-beta","features":["auth","workspace","research","circuit","game","triscratch","solder","history","bilingual"]}
+@app.get("/api/v1/lessons")
+def lessons():
+    return [{"id": lesson.id, "title": lesson.title, "objective": lesson.objective} for lesson in list_lessons()]
+@app.get("/api/v1/lessons/{lesson_id}")
+def lesson_detail(lesson_id: str):
+    try:
+        lesson = get_lesson(lesson_id)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return {"id": lesson.id, "title": lesson.title, "objective": lesson.objective, "circuit": to_dict(lesson.circuit), "input_vectors": lesson.input_vectors, "expected_outputs": lesson.expected_outputs}
+@app.post("/api/v1/lessons/{lesson_id}/verify")
+def lesson_verify(lesson_id: str, data: LessonVerifyIn):
+    try:
+        lesson = get_lesson(lesson_id)
+        circuit = from_dict(data.circuit)
+        validate(circuit)
+        result = verify_lesson(lesson, circuit)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except (IRValidationError, SimulationError, TypeError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"lesson_id": result.lesson_id, "passed": result.passed, "rows": result.rows}
 @app.get("/")
 def home(): return page("index.html")
 @app.get("/register")
