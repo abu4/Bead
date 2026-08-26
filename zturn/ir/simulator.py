@@ -3,23 +3,13 @@ from collections.abc import Mapping
 
 from zturn.ternary import Trit, ternary_add, ternary_and, ternary_nand, ternary_nor, ternary_not, ternary_or, ternary_mux
 
+from .cells import CELL_SPECS
 from .model import CircuitIR, Direction, Instance
+from .validate import validate
 
 
 class SimulationError(ValueError):
     pass
-
-
-CELL_INPUTS: dict[str, tuple[str, ...]] = {
-    "TINV": ("in",),
-    "TAND": ("a", "b"),
-    "TOR": ("a", "b"),
-    "TNAND": ("a", "b"),
-    "TNOR": ("a", "b"),
-    "TADD": ("a", "b"),
-    "TMUX": ("negative", "zero", "positive", "select"),
-}
-CELL_OUTPUTS: dict[str, tuple[str, ...]] = {"TADD": ("sum", "carry"), "TMUX": ("out",), "TINV": ("out",), "TAND": ("out",), "TOR": ("out",), "TNAND": ("out",), "TNOR": ("out",)}
 
 
 def _cell_output(cell: str, inputs: list[Trit]) -> Trit:
@@ -63,7 +53,7 @@ def _ordered_instances(instances: tuple[Instance, ...]) -> list[Instance]:
     producers: dict[str, Instance] = {}
     for instance in instances:
         for pin, net in instance.connections.items():
-            if pin in CELL_OUTPUTS.get(instance.cell, ("out",)):
+            if pin in CELL_SPECS.get(instance.cell, ()).outputs:
                 if net in producers:
                     raise SimulationError(f"multiple drivers for net: {net}")
                 producers[net] = instance
@@ -71,7 +61,7 @@ def _ordered_instances(instances: tuple[Instance, ...]) -> list[Instance]:
     dependents: dict[str, set[str]] = defaultdict(set)
     by_name = {instance.name: instance for instance in instances}
     for instance in instances:
-        for pin in CELL_INPUTS.get(instance.cell, ()):
+        for pin in CELL_SPECS[instance.cell].inputs:
             net = instance.connections.get(pin)
             if net is None:
                 raise SimulationError(f"instance {instance.name} is missing pin: {pin}")
@@ -94,13 +84,14 @@ def _ordered_instances(instances: tuple[Instance, ...]) -> list[Instance]:
 
 
 def simulate(circuit: CircuitIR, inputs: Mapping[str, Trit | int]) -> dict[str, Trit]:
+    validate(circuit)
     provided = _validate_inputs(circuit, inputs)
     module = circuit.module
     signals = dict(provided)
     for instance in _ordered_instances(module.instances):
-        if instance.cell not in CELL_INPUTS:
+        if instance.cell not in CELL_SPECS:
             raise SimulationError(f"unsupported cell: {instance.cell}")
-        values = [signals[instance.connections[pin]] for pin in CELL_INPUTS[instance.cell]]
+        values = [signals[instance.connections[pin]] for pin in CELL_SPECS[instance.cell].inputs]
         outputs = _cell_outputs(instance.cell, values)
         for pin, value in outputs.items():
             output_net = instance.connections.get(pin)

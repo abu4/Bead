@@ -36,3 +36,24 @@ def test_ir_rejects_duplicate_instance_names():
     ))
     with pytest.raises(IRValidationError, match="instance names"):
         validate(circuit)
+
+
+def test_ir_rejects_invalid_cell_pins_and_multiple_drivers():
+    cases = [
+        Module(name="bad", ports=(Port("a", Direction.INPUT), Port("y", Direction.OUTPUT)), instances=(Instance("inv", "TINV", {"in": "a"}),)),
+        Module(name="bad", ports=(Port("a", Direction.INPUT), Port("y", Direction.OUTPUT)), instances=(Instance("inv", "TINV", {"in": "a", "out": "y", "extra": "y"}),)),
+        Module(name="bad", ports=(Port("a", Direction.INPUT), Port("y", Direction.OUTPUT)), instances=(Instance("one", "TINV", {"in": "a", "out": "y"}), Instance("two", "TINV", {"in": "a", "out": "y"}))),
+    ]
+    for module in cases:
+        with pytest.raises(IRValidationError):
+            validate(CircuitIR.v1(module))
+
+
+def test_ir_rejects_driving_an_input_port():
+    circuit = CircuitIR.v1(Module(
+        name="bad",
+        ports=(Port("a", Direction.INPUT), Port("y", Direction.OUTPUT)),
+        instances=(Instance("inv", "TINV", {"in": "y", "out": "a"}),),
+    ))
+    with pytest.raises(IRValidationError, match="input port cannot be driven"):
+        validate(circuit)
