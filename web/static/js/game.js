@@ -1,0 +1,2 @@
+const box=document.getElementById('challenges');
+fetch('/api/v1/game/challenges').then(r=>r.json()).then(ch=>{ch.forEach(c=>{const card=document.createElement('div');card.className='challenge-card';card.innerHTML=`<b>${c.id.toUpperCase()}</b><div>${c.title_zh}<br><span class="muted">${c.title_en}</span></div><button class="btn primary">Select</button>`;card.querySelector('button').onclick=()=>{localStorage.setItem('zturn_challenge',JSON.stringify(c));window.zturnToast('关卡已选择 / Challenge selected');location.href='/circuit'};box.appendChild(card)})});

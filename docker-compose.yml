@@ -1,0 +1,21 @@
+services:
+  zturn:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      ZTURN_DB_PATH: /data/zturn.db
+    volumes:
+      - zturn_data:/data
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles:
+      - cloudflare
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    environment:
+      CLOUDFLARE_TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - zturn
+volumes:
+  zturn_data:
