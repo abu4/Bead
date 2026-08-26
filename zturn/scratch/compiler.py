@@ -4,7 +4,9 @@ def compile_program(blocks):
     for b in blocks:
         op = b.op.upper()
         if op == "TRIT":
-            value = int(b.value)
+            if b.value is None:
+                raise ValueError("TRIT requires a value")
+            value = b.value
             if value not in (-1,0,1):
                 raise ValueError("TRIT must be -1, 0 or 1")
             instructions.append({"op": "PUSH", "arg": value})

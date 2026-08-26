@@ -1,9 +1,11 @@
 import hashlib
 import re
 import secrets
+import time
 from zturn.core.storage import connect
 
 _tokens = {}
+TOKEN_TTL_SECONDS = 3600
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -24,8 +26,8 @@ def register(email: str, password: str) -> int:
     email = email.strip().lower()
     if not EMAIL_RE.match(email):
         raise ValueError("valid email required")
-    if len(password) < 8:
-        raise ValueError("password must be at least 8 characters")
+    if len(password) < 8 or len(password) > 1024:
+        raise ValueError("password must be between 8 and 1024 characters")
     with connect() as c:
         try:
             cur = c.execute("INSERT INTO users(email,password_hash) VALUES(?,?)", (email, _hash(password)))
@@ -42,8 +44,22 @@ def login(email: str, password: str):
     if not row or not _verify(password, row["password_hash"]):
         return None
     token = secrets.token_urlsafe(32)
-    _tokens[token] = int(row["id"])
+    _tokens[token] = (int(row["id"]), time.time() + TOKEN_TTL_SECONDS)
     return token
 
 def user_from_token(token: str | None):
-    return _tokens.get(token) if token else None
+    if not token:
+        return None
+    session = _tokens.get(token)
+    if not session:
+        return None
+    user_id, expires_at = session
+    if expires_at <= time.time():
+        _tokens.pop(token, None)
+        return None
+    return user_id
+
+
+def logout(token: str | None):
+    if token:
+        _tokens.pop(token, None)

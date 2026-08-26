@@ -13,7 +13,27 @@ def save_experiment(user_id: int, name: str, circuit: Circuit, result, soldered:
 def list_experiments(user_id: int):
     with connect() as c:
         rows = c.execute(
-            "SELECT id,name,result_json,soldered,created_at FROM experiments WHERE user_id=? ORDER BY id DESC",
+            "SELECT id,name,circuit_json,result_json,soldered,created_at FROM experiments WHERE user_id=? ORDER BY id DESC",
             (user_id,),
         ).fetchall()
-    return [dict(r) for r in rows]
+    experiments = []
+    for row in rows:
+        item = dict(row)
+        item["circuit"] = json.loads(item.pop("circuit_json"))
+        item["result"] = json.loads(item.pop("result_json"))
+        experiments.append(item)
+    return experiments
+
+
+def get_experiment(user_id: int, experiment_id: int):
+    with connect() as c:
+        row = c.execute(
+            "SELECT id,name,circuit_json,result_json,soldered,created_at FROM experiments WHERE id=? AND user_id=?",
+            (experiment_id, user_id),
+        ).fetchone()
+    if row is None:
+        return None
+    item = dict(row)
+    item["circuit"] = json.loads(item.pop("circuit_json"))
+    item["result"] = json.loads(item.pop("result_json"))
+    return item

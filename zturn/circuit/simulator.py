@@ -24,7 +24,6 @@ def ternary_not(a):
     return -a if a in (-1,0,1) else 0
 
 def simulate(circuit: Circuit):
-    by_id = {c.id: c for c in circuit.components}
     graph = _next_adj(circuit)
     reachable = _reachable(graph, [c.id for c in circuit.components if c.type == "POWER"])
     leds = [c.id for c in circuit.components if c.type == "LED" and c.id in reachable]

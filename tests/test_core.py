@@ -1,3 +1,5 @@
+import pytest
+from pydantic import ValidationError
 from zturn.circuit.model import Circuit, Component, Wire
 from zturn.circuit.simulator import simulate
 from zturn.scratch.bitnet_demo import ternary_dot
@@ -24,3 +26,11 @@ def test_solder_bridge():
 
 def test_bitnet_demo():
     assert ternary_dot([1,0,-1],[1,1,-1]) == 2
+
+def test_circuit_rejects_duplicate_component_ids():
+    with pytest.raises(ValidationError):
+        Circuit(components=[Component(id="same",type="POWER"), Component(id="same",type="LED")])
+
+def test_circuit_rejects_self_wire():
+    with pytest.raises(ValidationError):
+        Circuit(components=[Component(id="p",type="POWER")], wires=[Wire(source="p",target="p")])

@@ -11,6 +11,7 @@ def connect():
     path = db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -42,8 +43,12 @@ def init_db():
         );
         CREATE TABLE IF NOT EXISTS knowledge(
           id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER,
           title TEXT NOT NULL,
           content TEXT NOT NULL,
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         """)
+        columns = {row[1] for row in c.execute("PRAGMA table_info(knowledge)")}
+        if "user_id" not in columns:
+          c.execute("ALTER TABLE knowledge ADD COLUMN user_id INTEGER")

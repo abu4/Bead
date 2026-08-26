@@ -27,3 +27,17 @@ def test_game():
     c={"components":[{"id":"p","type":"POWER"},{"id":"r","type":"RESISTOR"},{"id":"l","type":"LED"}],"wires":[{"source":"p","target":"r"},{"source":"r","target":"l"}]}
     challenge=client.get("/api/v1/game/challenges").json()[0]
     assert client.post("/api/v1/game/verify",json={"challenge":challenge,"circuit":c}).json()["passed"] is True
+
+def test_game_does_not_trust_client_target():
+    circuit={"components":[{"id":"p","type":"POWER"}],"wires":[]}
+    forged={"id":"led","target":{"POWER":1,"min_wires":0}}
+    response=client.post("/api/v1/game/verify",json={"challenge":forged,"circuit":circuit})
+    assert response.status_code == 200
+    assert response.json()["passed"] is False
+
+def test_knowledge_requires_authentication():
+    assert client.get("/knowledge").status_code == 401
+
+def test_invalid_wire_endpoint_is_rejected():
+    circuit={"components":[{"id":"p","type":"POWER"}],"wires":[{"source":"p","target":"missing"}]}
+    assert client.post("/circuit/simulate",json=circuit).status_code == 422

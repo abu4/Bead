@@ -2,15 +2,15 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Header
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from zturn.core.storage import init_db, connect
-from zturn.auth.service import register as create_user, login as do_login, user_from_token
+from zturn.auth.service import register as create_user, login as do_login, logout as do_logout, user_from_token
 from zturn.research.loop import run_research
 from zturn.knowledge.graph import add as add_knowledge, all_nodes
 from zturn.circuit.model import Circuit
 from zturn.circuit.simulator import simulate
-from zturn.circuit.service import save_experiment, list_experiments
+from zturn.circuit.service import save_experiment, list_experiments, get_experiment
 from zturn.history import HISTORY
 from zturn.scratch.model import Program
 from zturn.scratch.service import run_program, solder_to_blocks
@@ -26,9 +26,15 @@ if (PUBLIC_DIR / "assets").exists():
 init_db()
 
 class AuthIn(BaseModel): email: str; password: str
-class ResearchIn(BaseModel): question: str
-class WorkspaceIn(BaseModel): name: str
+class ResearchIn(BaseModel): question: str = Field(min_length=1, max_length=1000)
+class WorkspaceIn(BaseModel): name: str = Field(min_length=1, max_length=128)
 class ExperimentIn(BaseModel): name: str = "Ternary Experiment"; circuit: Circuit
+
+CHALLENGES = {
+    "led": {"POWER": 1, "RESISTOR": 1, "LED": 1, "min_wires": 2},
+    "not": {"POWER": 1, "T_COMS_NOT": 1, "LED": 1, "min_wires": 2},
+    "nand": {"POWER": 1, "T_COMS_NAND": 1, "LED": 1, "min_wires": 2},
+}
 
 
 def page(name: str, **ctx): return TEMPLATES.get_template(name).render(**ctx)
@@ -59,6 +65,11 @@ def login(data: AuthIn):
     token = do_login(data.email, data.password)
     if not token: raise HTTPException(401, "Invalid credentials")
     return {"access_token":token,"token_type":"bearer"}
+@app.post("/logout")
+def logout(authorization: str | None = Header(default=None)):
+    if authorization and authorization.lower().startswith("bearer "):
+        do_logout(authorization.split(" ", 1)[1].strip())
+    return {"status": "logged out"}
 @app.post("/workspace")
 def workspace(data: WorkspaceIn, authorization: str | None = Header(default=None)):
     user_id = require_user(authorization)
@@ -73,13 +84,13 @@ def workspace_list(authorization: str | None = Header(default=None)):
     return [dict(r) for r in rows]
 @app.post("/research")
 def research(data: ResearchIn, authorization: str | None = Header(default=None)):
-    require_user(authorization)
+    user_id = require_user(authorization)
     try: result = run_research(data.question)
     except ValueError as e: raise HTTPException(400, str(e))
-    add_knowledge(data.question, result["result"])
+    add_knowledge(user_id, data.question, result["result"])
     return result
 @app.get("/knowledge")
-def knowledge(): return all_nodes()
+def knowledge(authorization: str | None = Header(default=None)): return all_nodes(require_user(authorization))
 @app.post("/circuit/simulate")
 def circuit_simulate(circuit: Circuit): return simulate(circuit)
 @app.post("/circuit/experiments")
@@ -89,6 +100,12 @@ def circuit_experiment(data: ExperimentIn, authorization: str | None = Header(de
     return {"id":save_experiment(user_id,data.name,data.circuit,result,False),"result":result}
 @app.get("/circuit/experiments")
 def circuit_experiments(authorization: str | None = Header(default=None)): return list_experiments(require_user(authorization))
+@app.get("/circuit/experiments/{experiment_id}")
+def circuit_experiment_detail(experiment_id: int, authorization: str | None = Header(default=None)):
+    experiment = get_experiment(require_user(authorization), experiment_id)
+    if experiment is None:
+        raise HTTPException(404, "experiment not found")
+    return experiment
 @app.post("/circuit/solder")
 def circuit_solder(circuit: Circuit, authorization: str | None = Header(default=None)):
     user_id = require_user(authorization)
@@ -111,19 +128,23 @@ def game_page(): return page("game.html")
 @app.get("/api/v1/game/challenges")
 def game_challenges():
     return [
-      {"id":"led","title_zh":"点亮 LED","title_en":"Light the LED","target":{"POWER":1,"RESISTOR":1,"LED":1,"min_wires":2}},
-      {"id":"not","title_zh":"三值 NOT","title_en":"Ternary NOT","target":{"POWER":1,"T_COMS_NOT":1,"LED":1,"min_wires":2}},
-      {"id":"nand","title_zh":"三值 NAND","title_en":"Ternary NAND","target":{"POWER":1,"T_COMS_NAND":1,"LED":1,"min_wires":2}},
+        {"id":"led","title_zh":"点亮 LED","title_en":"Light the LED","target":CHALLENGES["led"]},
+        {"id":"not","title_zh":"三值 NOT","title_en":"Ternary NOT","target":CHALLENGES["not"]},
+        {"id":"nand","title_zh":"三值 NAND","title_en":"Ternary NAND","target":CHALLENGES["nand"]},
     ]
 @app.post("/api/v1/game/verify")
 def game_verify(payload: dict):
-    challenge = payload.get("challenge", {})
+    challenge = payload.get("challenge") or {}
+    challenge_id = payload.get("challenge_id") or challenge.get("id")
+    target = CHALLENGES.get(challenge_id)
+    if target is None:
+        raise HTTPException(400, "valid challenge_id required")
     circuit = Circuit.model_validate(payload.get("circuit", {}))
     counts = {}
     for c in circuit.components: counts[c.type] = counts.get(c.type, 0) + 1
-    target = challenge.get("target", {})
-    exact = all(counts.get(k,0) == v for k,v in target.items() if k != "min_wires")
-    wire_ok = len(circuit.wires) >= int(target.get("min_wires",0))
+    expected_counts = {key: value for key, value in target.items() if key != "min_wires"}
+    exact = counts == expected_counts
+    wire_ok = len(circuit.wires) >= target["min_wires"]
     sim = simulate(circuit)
-    functional = bool(sim["powered"] and (sim["leds_on"] or target.get("T_COMS_NOT") or target.get("T_COMS_NAND")))
+    functional = bool(sim["powered"] and sim["leds_on"])
     return {"passed": bool(exact and wire_ok and functional), "component_counts":counts, "simulation":sim}
