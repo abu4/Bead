@@ -1,0 +1,6 @@
+Zturn v0.1.5-beta final build
+
+Source: web/ + zturn/
+No runtime database included.
+No Python bytecode included.
+No pytest cache included.

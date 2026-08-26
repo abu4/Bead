@@ -1,0 +1,29 @@
+from fastapi.testclient import TestClient
+from zturn.api.server import app
+import zturn.core.storage as storage
+
+client=TestClient(app)
+
+def test_pages_and_health():
+    for path in ["/","/register","/login","/game","/circuit","/scratch","/history","/docs/ternary"]:
+        assert client.get(path).status_code == 200
+    assert client.get("/health").json()["version"] == "0.1.5-beta"
+
+def test_auth_workspace_research(tmp_path, monkeypatch):
+    db=tmp_path/"test.db"
+    monkeypatch.setenv("ZTURN_DB_PATH",str(db))
+    storage.DB_PATH=db
+    storage.init_db()
+    email="test-final@example.com"
+    r=client.post("/register",json={"email":email,"password":"password123"})
+    assert r.status_code==200
+    token=client.post("/login",json={"email":email,"password":"password123"}).json()["access_token"]
+    h={"Authorization":f"Bearer {token}"}
+    assert client.post("/workspace",json={"name":"Lab"},headers=h).status_code==200
+    assert client.get("/api/v1/workspaces",headers=h).json()[0]["name"]=="Lab"
+    assert client.post("/research",json={"question":"ternary"},headers=h).status_code==200
+
+def test_game():
+    c={"components":[{"id":"p","type":"POWER"},{"id":"r","type":"RESISTOR"},{"id":"l","type":"LED"}],"wires":[{"source":"p","target":"r"},{"source":"r","target":"l"}]}
+    challenge=client.get("/api/v1/game/challenges").json()[0]
+    assert client.post("/api/v1/game/verify",json={"challenge":challenge,"circuit":c}).json()["passed"] is True

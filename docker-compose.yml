@@ -1,0 +1,11 @@
+services:
+  zturn:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      ZTURN_DB_PATH: /data/zturn.db
+    volumes:
+      - zturn_data:/data
+volumes:
+  zturn_data:
