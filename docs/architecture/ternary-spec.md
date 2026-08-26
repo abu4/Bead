@@ -44,6 +44,18 @@ total = sum + 3 * carry
 `sum` 和 `carry`。三值 MUX 使用三个数据输入，选择值 `-1、0、+1` 分别选择
 `negative、zero、positive` 输入。
 
+RTL 中的多输出 ADD 写作：
+
+```text
+assign {sum, carry} = ADD(a, b);
+```
+
+MUX 写作：
+
+```text
+assign y = MUX(negative, zero, positive, select);
+```
+
 ## 尚未定义的内容
 
 以下内容在确定编码和电气假设前不得写入实现：
