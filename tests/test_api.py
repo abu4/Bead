@@ -5,6 +5,9 @@ import zturn.core.storage as storage
 client=TestClient(app)
 
 def test_pages_and_health():
+    home = client.get("/")
+    assert "从二进制基准板出发" in home.text
+    assert "游戏 / Game" in home.text
     for path in ["/","/register","/login","/game","/circuit","/scratch","/history","/docs/ternary"]:
         assert client.get(path).status_code == 200
     assert client.get("/health").json()["version"] == "0.1.5-beta"
