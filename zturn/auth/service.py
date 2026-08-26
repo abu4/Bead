@@ -5,7 +5,10 @@ import time
 from zturn.core.storage import connect
 
 _tokens = {}
+_failed_logins = {}
 TOKEN_TTL_SECONDS = 3600
+LOGIN_WINDOW_SECONDS = 60
+MAX_LOGIN_FAILURES = 5
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -39,10 +42,17 @@ def register(email: str, password: str) -> int:
 
 def login(email: str, password: str):
     email = email.strip().lower()
+    now = time.time()
+    failures = [timestamp for timestamp in _failed_logins.get(email, []) if now - timestamp < LOGIN_WINDOW_SECONDS]
+    if len(failures) >= MAX_LOGIN_FAILURES:
+        raise ValueError("too many login attempts")
     with connect() as c:
         row = c.execute("SELECT id,password_hash FROM users WHERE email=?", (email,)).fetchone()
     if not row or not _verify(password, row["password_hash"]):
+        failures.append(now)
+        _failed_logins[email] = failures
         return None
+    _failed_logins.pop(email, None)
     token = secrets.token_urlsafe(32)
     _tokens[token] = (int(row["id"]), time.time() + TOKEN_TTL_SECONDS)
     return token

@@ -41,3 +41,8 @@ def test_knowledge_requires_authentication():
 def test_invalid_wire_endpoint_is_rejected():
     circuit={"components":[{"id":"p","type":"POWER"}],"wires":[{"source":"p","target":"missing"}]}
     assert client.post("/circuit/simulate",json=circuit).status_code == 422
+
+def test_login_failures_are_rate_limited():
+    for _ in range(5):
+        assert client.post("/login",json={"email":"unknown@example.com","password":"wrong"}).status_code == 401
+    assert client.post("/login",json={"email":"unknown@example.com","password":"wrong"}).status_code == 429

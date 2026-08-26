@@ -25,10 +25,18 @@ if (PUBLIC_DIR / "assets").exists():
     app.mount("/assets", StaticFiles(directory=PUBLIC_DIR / "assets"), name="assets")
 init_db()
 
-class AuthIn(BaseModel): email: str; password: str
+class AuthIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=1024)
 class ResearchIn(BaseModel): question: str = Field(min_length=1, max_length=1000)
 class WorkspaceIn(BaseModel): name: str = Field(min_length=1, max_length=128)
-class ExperimentIn(BaseModel): name: str = "Ternary Experiment"; circuit: Circuit
+class ExperimentIn(BaseModel):
+    name: str = Field(default="Ternary Experiment", min_length=1, max_length=128)
+    circuit: Circuit
+class GameVerifyIn(BaseModel):
+    challenge_id: str | None = Field(default=None, min_length=1, max_length=32)
+    challenge: dict = Field(default_factory=dict)
+    circuit: Circuit
 
 CHALLENGES = {
     "led": {"POWER": 1, "RESISTOR": 1, "LED": 1, "min_wires": 2},
@@ -62,7 +70,10 @@ def register(data: AuthIn):
 def login_page(): return page("login.html")
 @app.post("/login")
 def login(data: AuthIn, response: Response):
-    token = do_login(data.email, data.password)
+    try:
+        token = do_login(data.email, data.password)
+    except ValueError as exc:
+        raise HTTPException(429, str(exc)) from exc
     if not token: raise HTTPException(401, "Invalid credentials")
     response.set_cookie("zturn_session", token, httponly=True, samesite="lax", max_age=3600)
     return {"access_token":token,"token_type":"bearer"}
@@ -136,13 +147,12 @@ def game_challenges():
         {"id":"nand","title_zh":"三值 NAND","title_en":"Ternary NAND","target":CHALLENGES["nand"]},
     ]
 @app.post("/api/v1/game/verify")
-def game_verify(payload: dict):
-    challenge = payload.get("challenge") or {}
-    challenge_id = payload.get("challenge_id") or challenge.get("id")
+def game_verify(payload: GameVerifyIn):
+    challenge_id = payload.challenge_id or payload.challenge.get("id")
     target = CHALLENGES.get(challenge_id)
     if target is None:
         raise HTTPException(400, "valid challenge_id required")
-    circuit = Circuit.model_validate(payload.get("circuit", {}))
+    circuit = payload.circuit
     counts = {}
     for c in circuit.components: counts[c.type] = counts.get(c.type, 0) + 1
     expected_counts = {key: value for key, value in target.items() if key != "min_wires"}

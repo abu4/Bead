@@ -43,3 +43,10 @@ def test_circuit_rejects_duplicate_component_ids():
 def test_circuit_rejects_self_wire():
     with pytest.raises(ValidationError):
         Circuit(components=[Component(id="p",type="POWER")], wires=[Wire(source="p",target="p")])
+
+def test_circuit_rejects_duplicate_wires():
+    with pytest.raises(ValidationError):
+        Circuit(
+            components=[Component(id="p",type="POWER"), Component(id="l",type="LED")],
+            wires=[Wire(source="p",target="l"), Wire(source="p",target="l")],
+        )

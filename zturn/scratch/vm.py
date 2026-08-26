@@ -1,6 +1,8 @@
 def _clip(x): return max(-1, min(1, x))
 
-def run_vm(instructions):
+def run_vm(instructions, max_instructions=1000):
+    if len(instructions) > max_instructions:
+        raise ValueError("program exceeds instruction limit")
     stack=[]; output=[]; events=[]
     for ins in instructions:
         op=ins["op"]

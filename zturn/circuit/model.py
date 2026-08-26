@@ -11,10 +11,10 @@ class Component(BaseModel):
 
     id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_.:-]+$")
     type: ComponentType
-    value: Optional[float] = None
-    x: float = 0
-    y: float = 0
-    orientation: float = 0
+    value: Optional[float] = Field(default=None, ge=-1_000_000, le=1_000_000)
+    x: float = Field(default=0, ge=-100_000, le=100_000)
+    y: float = Field(default=0, ge=-100_000, le=100_000)
+    orientation: float = Field(default=0, ge=-360, le=360)
 
 class Wire(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -39,4 +39,7 @@ class Circuit(BaseModel):
                 raise ValueError("wire endpoints must reference existing components")
             if wire.source == wire.target:
                 raise ValueError("self-wires are not allowed")
+        wire_pairs = [(wire.source, wire.target) for wire in self.wires]
+        if len(wire_pairs) != len(set(wire_pairs)):
+            raise ValueError("duplicate wires are not allowed")
         return self
