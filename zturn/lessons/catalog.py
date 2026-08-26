@@ -9,6 +9,7 @@ class Lesson:
     title: str
     objective: str
     circuit: CircuitIR
+    rtl_source: str
     input_vectors: tuple[dict[str, int], ...]
     expected_outputs: tuple[dict[str, int], ...]
 
@@ -24,6 +25,7 @@ def ternary_not_lesson() -> Lesson:
         title="认识三值 NOT",
         objective="观察 -1、0、+1 经过三值非门后的变化。",
         circuit=circuit,
+        rtl_source="""module ternary_not(a, y);\n  input trit a;\n  output trit y;\n  assign y = NOT(a);\nendmodule\n""",
         input_vectors=({"a": -1}, {"a": 0}, {"a": 1}),
         expected_outputs=({"y": 1}, {"y": 0}, {"y": -1}),
     )

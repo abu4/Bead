@@ -20,6 +20,7 @@ def test_lesson_api_verifies_circuit_ir():
     detail = client.get("/api/v1/lessons/ternary-not-01")
     assert detail.status_code == 200
     circuit = detail.json()["circuit"]
+    assert "assign y = NOT(a);" in detail.json()["rtl_source"]
     result = client.post("/api/v1/lessons/ternary-not-01/verify", json={"circuit": circuit})
     assert result.status_code == 200
     assert result.json()["passed"] is True

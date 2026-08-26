@@ -4,6 +4,7 @@ from zturn.lessons import get_lesson, list_lessons, verify_lesson
 
 def test_ternary_not_lesson_is_complete():
     lesson = get_lesson("ternary-not-01")
+    assert "assign y = NOT(a);" in lesson.rtl_source
     result = verify_lesson(lesson)
     assert result.passed is True
     assert len(result.rows) == 3

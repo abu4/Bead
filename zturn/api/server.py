@@ -83,7 +83,7 @@ def lesson_detail(lesson_id: str):
         lesson = get_lesson(lesson_id)
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
-    return {"id": lesson.id, "title": lesson.title, "objective": lesson.objective, "circuit": to_dict(lesson.circuit), "input_vectors": lesson.input_vectors, "expected_outputs": lesson.expected_outputs}
+    return {"id": lesson.id, "title": lesson.title, "objective": lesson.objective, "circuit": to_dict(lesson.circuit), "rtl_source": lesson.rtl_source, "input_vectors": lesson.input_vectors, "expected_outputs": lesson.expected_outputs}
 @app.post("/api/v1/lessons/{lesson_id}/verify")
 def lesson_verify(lesson_id: str, data: LessonVerifyIn):
     try:
